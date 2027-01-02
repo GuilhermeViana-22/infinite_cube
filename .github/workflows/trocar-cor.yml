@@ -1,0 +1,39 @@
+name: Trocar cor todo dia
+
+on:
+  schedule:
+    # 7h17, 12h17 e 17h17 de Brasília (o cron daqui é em UTC).
+    # O GitHub pode atrasar ou pular um horário; os outros dois são reserva.
+    - cron: '17 10,15,20 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/trocar-cor.yml']
+
+permissions:
+  contents: write
+
+concurrency: trocar-cor
+
+jobs:
+  trocar-cor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Troca a cor, faz commit e push
+        run: |
+          ultimo=$(git log -1 -E --grep='^#[0-9a-f]{6}$' --format=%cd --date=format-local:%F)
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$ultimo" = "$(date +%F)" ]; then
+            echo "Já teve commit hoje ($ultimo)."
+            exit 0
+          fi
+          # Mesmo autor dos commits anteriores, para contar no perfil
+          git config user.name "$(git log -1 --format=%an -- index.html)"
+          git config user.email "$(git log -1 --format=%ae -- index.html)"
+          ./trocar-cor.sh
